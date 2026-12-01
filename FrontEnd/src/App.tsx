@@ -77,18 +77,31 @@ function AuthenticatedApp({ onSignedOut }: AuthenticatedAppProps) {
   const listInstanceRef = useRef(0);
 
   /* Open reports = pending + under review + in progress. Shown as a sidebar badge. */
-  const refreshCounts = useCallback(async () => {
+  const fetchOpenCount = useCallback(
+    () => getReportStats(user, isAdmin ? 'all' : 'mine').then((stats) => stats.open),
+    [user, isAdmin],
+  );
+
+  const refreshCounts = async () => {
     try {
-      const stats = await getReportStats(user, isAdmin ? 'all' : 'mine');
-      setOpenCount(stats.open);
+      setOpenCount(await fetchOpenCount());
     } catch {
-      /* The badge simply keeps its last known value. */
+      /* The badge keeps its last known value. */
     }
-  }, [user, isAdmin]);
+  };
 
   useEffect(() => {
-    void refreshCounts();
-  }, [refreshCounts]);
+    let cancelled = false;
+    void fetchOpenCount().then(
+      (count) => {
+        if (!cancelled) setOpenCount(count);
+      },
+      () => { /* The badge keeps its last known value. */ },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchOpenCount]);
 
   const createListView = (
     name: ListView['name'],
